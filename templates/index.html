@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>ChatGPT Conversation Extractor</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>ChatGPT Conversation Extractor</h1>
+
+    <form method="POST" id="extract-form">
+
+        <input
+            type="text"
+            name="url"
+            placeholder="Paste ChatGPT Share URL..."
+            autocomplete="off"
+            required
+        >
+
+        <button
+            id="extract-btn"
+            type="submit">
+
+            Extract
+
+        </button>
+
+    </form>
+
+    {% if error %}
+
+    <div class="error">
+
+        {{ error }}
+
+    </div>
+
+    {% endif %}
+
+    {% if messages %}
+
+    <div class="toolbar">
+
+        <span>
+
+            {{ messages|length }} Messages
+
+        </span>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+
+            <button
+                type="button"
+                onclick="copyConversation()">
+
+                📋 Copy Conversation
+
+            </button>
+
+            <a href="/download/markdown">
+
+                <button type="button">
+
+                    ⬇ Markdown
+
+                </button>
+
+            </a>
+
+            <a href="/download/text">
+
+                <button type="button">
+
+                    ⬇ TXT
+
+                </button>
+
+            </a>
+
+        </div>
+
+    </div>
+
+    <div id="conversation">
+
+        {% for message in messages %}
+
+        <div class="message {{ message.role.lower() }}">
+
+            <div class="message-header">
+
+                <div class="role">
+
+                    {{ message.role }}
+
+                </div>
+
+                <button
+                    type="button"
+                    class="copy-btn"
+                    onclick="copyMessage(this)">
+
+                    Copy
+
+                </button>
+
+            </div>
+
+            <div class="content markdown-body">
+
+                {{ message.html | safe }}
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+<script>
+
+function copyConversation() {
+
+    const text = document.getElementById(
+        "conversation"
+    ).innerText;
+
+    navigator.clipboard.writeText(text);
+
+}
+
+function copyMessage(button) {
+
+    const text = button
+        .closest(".message")
+        .querySelector(".content")
+        .innerText;
+
+    navigator.clipboard.writeText(text);
+
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const blocks = document.querySelectorAll(
+        ".markdown-body pre"
+    );
+
+    blocks.forEach(function (block) {
+
+        const wrapper = document.createElement("div");
+
+        wrapper.style.position = "relative";
+
+        block.parentNode.insertBefore(
+            wrapper,
+            block
+        );
+
+        wrapper.appendChild(block);
+
+        const button = document.createElement("button");
+
+        button.innerText = "📋 Copy";
+
+        button.className = "copy-code-btn";
+
+        button.style.position = "absolute";
+        button.style.top = "10px";
+        button.style.right = "10px";
+        button.style.padding = "6px 12px";
+        button.style.fontSize = "13px";
+        button.style.border = "none";
+        button.style.borderRadius = "6px";
+        button.style.background = "#10A37F";
+        button.style.color = "white";
+        button.style.cursor = "pointer";
+
+        button.onclick = function () {
+
+            navigator.clipboard.writeText(
+                block.innerText
+            );
+
+            button.innerText = "✓ Copied";
+
+            setTimeout(function () {
+
+                button.innerText = "📋 Copy";
+
+            }, 1500);
+
+        };
+
+        wrapper.appendChild(button);
+
+    });
+
+});
+
+</script>
+
+</body>
+
+</html>
