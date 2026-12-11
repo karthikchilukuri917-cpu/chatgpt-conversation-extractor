@@ -628,7 +628,86 @@ def parse_legacy_share(html: str, options: Optional[ExportOptions] = None) -> Ch
     return Chat(share_id=share_id, ai_model=model_slug, title=title, updated_at=updated_at, replies=replies)
 
 
+def parse_octane_share(html: str) -> Chat:
+    """Parse the Octane transcript embedded in a ChatGPT share page."""
+    transcript: Optional[str] = None
+    for attrs, text in _extract_scripts(html):
+        if attrs.get("id") == "octane-conversation-transcript":
+            transcript = text
+            break
+    if not transcript:
+        raise ValueError("Octane conversation transcript not found")
+    try:
+        payload = json.loads(transcript)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Invalid Octane conversation transcript JSON") from exc
+    if not isinstance(payload, Mapping):
+        raise ValueError("Octane conversation transcript must be a JSON object")
+    rows = payload.get("rows")
+    if not isinstance(rows, list):
+        raise ValueError("Octane conversation transcript has no rows list")
+
+    title_raw = payload.get("label")
+    title = title_raw.strip() if isinstance(title_raw, str) else ""
+    replies: List[Reply] = []
+    share_id = "shared"
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        frame = row.get("frame")
+        if not isinstance(frame, Mapping):
+            continue
+        role = frame.get("role")
+        if not isinstance(role, str) or role not in {"user", "assistant"}:
+            continue
+
+        statement_raw = frame.get("text")
+        statement = statement_raw if isinstance(statement_raw, str) else ""
+        if role == "assistant":
+            source = row.get("source")
+            source_map = source if isinstance(source, Mapping) else {}
+            public_share_id = source_map.get("publicShareId")
+            if (
+                share_id == "shared"
+                and isinstance(public_share_id, str)
+                and public_share_id
+            ):
+                share_id = public_share_id
+            markdown = source_map.get("markdown")
+            if isinstance(markdown, str) and markdown:
+                statement = markdown
+            else:
+                dil = source_map.get("dil")
+                dil_map = dil if isinstance(dil, Mapping) else {}
+                fallback = dil_map.get("fallbackMarkdown")
+                if isinstance(fallback, str) and fallback:
+                    statement = fallback
+        if not statement:
+            continue
+
+        replies.append(
+            Reply(
+                author_name=author_name_for_role(role),
+                type=ReplyType(role),
+                statement=statement,
+            )
+        )
+
+    return Chat(
+        share_id=share_id,
+        ai_model="",
+        title=title,
+        updated_at=None,
+        replies=replies,
+    )
+
+
 def parse_share_html(html: str, options: Optional[ExportOptions] = None) -> Chat:
+    # Check for the new Octane transcript format first.
+    for attrs, _ in _extract_scripts(html):
+        if attrs.get("id") == "octane-conversation-transcript":
+            return parse_octane_share(html)
+    # Existing parsers for older ChatGPT share formats.
     loader = extract_loader_payload(html)
     if loader is not None:
         decoded = decode_loader(loader)
