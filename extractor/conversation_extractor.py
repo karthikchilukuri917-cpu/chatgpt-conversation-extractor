@@ -9,31 +9,45 @@ class ConversationExtractor:
 
     def extract(self, url):
 
-        html = self.downloader.fetch(url)
+        if not url:
+            raise ValueError("Please provide a ChatGPT Share URL.")
 
-        chat = parse_share_html(html)
+        try:
+            html = self.downloader.fetch(url)
 
-        print("\n" + "=" * 80)
-        print("CHAT DEBUG")
-        print("=" * 80)
+            if not html:
+                raise ValueError("ChatGPT returned an empty response.")
 
-        for i, reply in enumerate(chat.replies):
+            chat = parse_share_html(html)
 
-            print(f"\nMESSAGE {i + 1}")
-            print("ROLE:", reply.type.value)
-            print("LENGTH:", len(reply.statement))
-            print("-" * 40)
-            print(reply.statement)
-            print("-" * 40)
+            print("EXTRACTED MESSAGE COUNT:", len(chat.replies))
+            print("CONVERSATION TITLE:", chat.title)
 
-        messages = []
+            if not chat or not chat.replies:
+                raise ValueError(
+                    "No messages found. The shared conversation "
+                    "may be empty or its format may have changed."
+                )
 
-        for reply in chat.replies:
-            messages.append(
-                {
+            messages = []
+
+            for reply in chat.replies:
+
+                messages.append({
                     "role": reply.type.value.capitalize(),
                     "text": reply.statement
-                }
+                })
+
+            print(
+                f"Successfully extracted {len(messages)} messages."
             )
 
-        return messages
+            return messages
+
+        except Exception as exc:
+
+            print(
+                f"Extraction failed: {type(exc).__name__}: {exc}"
+            )
+
+            raise
